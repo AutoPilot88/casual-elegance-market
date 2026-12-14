@@ -1,0 +1,23 @@
+<script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import AppHeader from './components/AppHeader.vue'
+import BottomNav from './components/BottomNav.vue'
+import ConsentBanner from './components/ConsentBanner.vue'
+import AppToast from './components/AppToast.vue'
+
+const route = useRoute()
+const hideNav = computed(() => route.meta.hideNav || route.name === 'product')
+</script>
+
+<template>
+  <AppHeader />
+  <main class="max-w-5xl mx-auto min-h-[70vh]" :class="hideNav ? '' : 'pb-24 md:pb-10'">
+    <RouterView v-slot="{ Component }">
+      <component :is="Component" :key="$route.path" />
+    </RouterView>
+  </main>
+  <BottomNav v-if="!hideNav" />
+  <ConsentBanner />
+  <AppToast />
+</template>
