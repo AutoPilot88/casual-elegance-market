@@ -85,6 +85,39 @@ docker compose exec app php artisan shop:reset  # ПЕРЕД ПРОДОМ: уд�
 - Локальный порт `HTTP_PORT=8088` (8080 занят другим проектом на этой машине).
 - Telegram: создать бота у @BotFather → `TELEGRAM_BOT_TOKEN` в `.env` (затем `docker compose up -d app queue`). Получатели — в админке «Настройки → Telegram-уведомления»: сотрудник пишет боту /start → «Найти в боте» (getUpdates, Telegram хранит ~24 ч) → отметить; либо вручную по chat id. Кнопка «Тест» шлёт проверочное сообщение. Если один получатель заблокировал бота — остальные получают, ошибка видна в списке; job повторяется, только если не доставлено никому. В уведомлении ссылка «Перейти к заказу» строится из `APP_URL`: Telegram делает её кликабельной только для адреса, доступного извне — с `localhost` приходит простым текстом. Локально `APP_URL=http://<IP компьютера в Wi-Fi>:8088` (сейчас 192.168.1.10; меняется вместе с IP), на проде — домен.
 
+## Продакшн
+
+- Сайт: https://casual-elegance.shop, код на сервере: `/opt/casual-elegance` (git clone, ветка `main`).
+- На сервере живут и другие проекты (`yeral`, `sponsored`). Порты 80/443 держит общий прокси `edge-caddy-1` (`/srv/edge`), он же выпускает сертификаты. Caddy на хосте отключён — не включать.
+- Схема: `edge-caddy-1` → Docker-сеть `edge` → `casual-elegance-shop:80` (алиас `nginx` магазина) → `app`.
+- Файлы, которые есть только на сервере (не в git):
+  - `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://casual-elegance.shop`, `HTTP_PORT=127.0.0.1:8088`, `SESSION_SECURE_COOKIE=true`;
+  - `docker-compose.override.yml`: подключает `nginx` к внешней сети `edge` с алиасом;
+  - конфиг сайта в `/srv/edge/sites/` (`casual-elegance.caddy`): прокси, редирект с `www`, заголовок `X-Robots-Tag: noindex` на время демо.
+
+```bash
+# обновление
+cd /opt/casual-elegance && git pull
+docker compose up -d --build
+docker compose exec app composer install --no-interaction
+docker compose exec -u www-data app php artisan migrate --force
+docker compose restart queue nginx
+
+# после правок в /srv/edge/sites
+docker exec edge-caddy-1 caddy validate --config /etc/caddy/Caddyfile \
+  && docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+
+# переход на реальные данные (удалит каталог, контакты, все заказы и статистику)
+docker compose exec -u www-data app php artisan shop:reset
+```
+
+- `HTTP_PORT` — только с `127.0.0.1:`, иначе Docker откроет порт наружу в обход ufw.
+- Artisan-команды, которые пишут файлы, запускать с `-u www-data`, иначе папки с фото достанутся root и загрузка из админки сломается.
+- После пересоздания `app` перезапускать `nginx`: он помнит старый IP контейнера → 502.
+- `DemoSeeder` запускается один раз (повтор падает на уникальных slug) и требует Faker из dev-зависимостей → не ставить с `--no-dev`, пока он нужен.
+- Пароли БД и `ADMIN_*` применяются только при создании базы/админа; последующая правка `.env` их не меняет.
+- `docker compose down -v` удаляет базу.
+
 ## Структура
 
 ```
@@ -114,7 +147,9 @@ shop/src/
 - [x] Магазин: все страницы, корзина/«Оформить сразу», IndexedDB, лайтбокс с pinch-zoom, consent-баннер, своя аналитика
 - [x] Пользовательское соглашение: текст в БД, правится в админке «Настройки → Тексты страниц» (исходник по умолчанию — `backend/database/seeders/pages/agreement.html`)
 - [ ] В соглашении заполнить реквизиты продавца (плейсхолдер `[укажите ИП…]`), согласовать текст с юристом
-- [ ] Прод: домен + HTTPS (и `APP_URL` = домен — от него зависит ссылка в Telegram), бэкапы БД, `APP_ENV=production`, `APP_DEBUG=false`
+- [x] Прод развёрнут (2026-12-15): https://casual-elegance.shop, HTTPS, пока с демо-данными — см. «Продакшн»
+- [ ] Прод, перед открытием: `shop:reset`, реальные контакты и каталог, убрать `noindex`
+- [ ] Прод: бэкапы БД и `backend/storage/app/public` с копией вне сервера
 - [x] Логотип (вешалка на розовом круге) и фирменные цвета: розовый `#f4b5d0` / акцент `#c4508a` / чёрный
 - [x] Telegram-получатели в БД + CRUD, команда `shop:reset`, телефон с +993, иерархия категорий в админке
 
