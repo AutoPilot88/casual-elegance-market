@@ -14,5 +14,9 @@ class PageSeeder extends Seeder
             'title' => 'Пользовательское соглашение',
             'body' => file_get_contents(database_path('seeders/pages/agreement.html')),
         ]);
+        Page::firstOrCreate(['slug' => Page::PRIVACY], [
+            'title' => 'Политика конфиденциальности',
+            'body' => file_get_contents(database_path('seeders/pages/privacy.html')),
+        ]);
     }
 }

@@ -39,7 +39,7 @@ nginx: `/` → собранный SPA магазина, `/api`, `/admin`, `/live
 - `order_items`: order_id, product_id (nullable), product_name, price, quantity, subtotal — снимок цены на момент заказа
 - `analytics_events`: visitor_id, session_id, type, path, product_id, referrer, utm_*, device, created_at
 - `telegram_recipients`: name, chat_id (unique), username, is_active, last_sent_at, last_error — кому слать уведомления о заказах (CRUD в админке)
-- `pages`: slug (`agreement`), title, body (HTML из редактора админки) — тексты страниц магазина; по умолчанию заполняются `PageSeeder` (не перезаписывает правки)
+- `pages`: slug (`agreement`, `privacy`), title, body (HTML из редактора админки) — тексты страниц магазина; по умолчанию заполняются `PageSeeder` (не перезаписывает правки)
 - `users`: администраторы
 
 ## API магазина (`/api/shop`)
@@ -54,7 +54,7 @@ nginx: `/` → собранный SPA магазина, `/api`, `/admin`, `/live
 | GET | `/products?ids=1,2` | товары по id (актуализация корзины) |
 | GET | `/products/{slug}` | карточка товара |
 | GET | `/contacts` | контакты |
-| GET | `/pages/{slug}` | текстовая страница (`agreement`) |
+| GET | `/pages/{slug}` | текстовая страница (`agreement`, `privacy`) |
 | POST | `/orders` | оформление заказа `{name, phone, items:[{product_id, quantity}], visitor_id}` — цены считает сервер |
 | POST | `/events` | пачка событий аналитики |
 
@@ -146,7 +146,8 @@ shop/src/
 - [x] Админка: CRUD всех сущностей, таблицы-карточки на мобильном, мульти-загрузка фото с ресайзом, статистика заказов/посещений
 - [x] Магазин: все страницы, корзина/«Оформить сразу», IndexedDB, лайтбокс с pinch-zoom, consent-баннер, своя аналитика
 - [x] Пользовательское соглашение: текст в БД, правится в админке «Настройки → Тексты страниц» (исходник по умолчанию — `backend/database/seeders/pages/agreement.html`)
-- [ ] В соглашении заполнить реквизиты продавца (плейсхолдер `[укажите ИП…]`), согласовать текст с юристом
+- [x] Политика конфиденциальности `/privacy`: там же в админке (исходник — `backend/database/seeders/pages/privacy.html`). На уже развёрнутой базе добавить: `php artisan db:seed --class=PageSeeder --force` (правки других страниц не трогает)
+- [ ] В соглашении и политике заполнить реквизиты продавца (плейсхолдер `[укажите ИП…]`), согласовать текст с юристом
 - [x] Прод развёрнут (2026-12-15): https://casual-elegance.shop, HTTPS, пока с демо-данными — см. «Продакшн»
 - [ ] Прод, перед открытием: `shop:reset`, реальные контакты и каталог, убрать `noindex`
 - [ ] Прод: бэкапы БД и `backend/storage/app/public` с копией вне сервера

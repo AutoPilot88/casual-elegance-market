@@ -47,7 +47,7 @@ class ResetShopDataTest extends TestCase
         $this->assertSame(1, User::count());
         $this->assertSame(1, TelegramRecipient::count());
         $this->assertSame(2, Section::count());
-        $this->assertSame(1, \App\Models\Page::count());
+        $this->assertSame(2, \App\Models\Page::count());
 
         // numbering starts over
         $this->assertStringEndsWith('0001', Order::create(['customer_name' => 'A', 'customer_phone' => '+99361000000'])->number);

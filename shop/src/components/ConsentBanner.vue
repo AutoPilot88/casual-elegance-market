@@ -15,6 +15,7 @@ async function accept() {
         <p class="text-sm leading-relaxed text-white/90">
           Мы сохраняем корзину на вашем устройстве и собираем обезличенную статистику посещений, чтобы сделать магазин удобнее.
           <RouterLink to="/agreement" class="underline text-white">Пользовательское соглашение</RouterLink>
+          и <RouterLink to="/privacy" class="underline text-white">Политика конфиденциальности</RouterLink>
         </p>
         <div class="mt-3 grid grid-cols-2 gap-2">
           <button class="btn h-11 bg-white/10 text-white" @click="setConsent('denied')">Отклонить</button>

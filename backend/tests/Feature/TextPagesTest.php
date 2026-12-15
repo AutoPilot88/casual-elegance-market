@@ -25,6 +25,15 @@ class TextPagesTest extends TestCase
         $this->getJson('/api/shop/pages/nope')->assertNotFound();
     }
 
+    public function test_privacy_policy_is_seeded_and_served(): void
+    {
+        $this->seed(PageSeeder::class);
+
+        $this->getJson('/api/shop/pages/privacy')->assertOk()
+            ->assertJsonPath('data.title', 'Политика конфиденциальности')
+            ->assertJsonPath('data.body', fn ($body) => str_contains($body, 'Какие данные мы получаем'));
+    }
+
     public function test_seeder_keeps_edited_text(): void
     {
         $this->seed(PageSeeder::class);

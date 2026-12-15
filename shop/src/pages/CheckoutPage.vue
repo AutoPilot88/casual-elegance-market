@@ -142,7 +142,8 @@ async function submit() {
       </label>
       <p class="text-xs text-muted leading-relaxed">
         Менеджер свяжется с вами для подтверждения заказа. Имя и телефон сохранятся на этом устройстве для следующих заказов.
-        Нажимая «Оформить», вы принимаете <RouterLink to="/agreement" class="underline">пользовательское соглашение</RouterLink>.
+        Нажимая «Оформить», вы принимаете <RouterLink to="/agreement" class="underline">пользовательское соглашение</RouterLink>
+        и <RouterLink to="/privacy" class="underline">политику конфиденциальности</RouterLink>.
       </p>
     </section>
 

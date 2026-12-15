@@ -5,13 +5,16 @@ import { consent, setConsent, track } from '../lib/analytics'
 import { useUiStore } from '../stores/ui'
 import ErrorState from '../components/ErrorState.vue'
 
+// slug of the text page in the API: "agreement" | "privacy"
+const props = defineProps({ slug: { type: String, required: true } })
+
 const ui = useUiStore()
 const page = ref(null)
 const error = ref(false)
 
 async function load() {
   error.value = false
-  try { page.value = (await api.page('agreement')).data } catch { error.value = true }
+  try { page.value = (await api.page(props.slug)).data } catch { error.value = true }
 }
 onMounted(load)
 

@@ -12,7 +12,8 @@ export const router = createRouter({
     { path: '/checkout', name: 'checkout', component: () => import('./pages/CheckoutPage.vue'), meta: { title: 'Оформление', hideNav: true } },
     { path: '/order/:number', name: 'order-success', component: () => import('./pages/OrderSuccessPage.vue'), meta: { title: 'Заказ оформлен' } },
     { path: '/contacts', name: 'contacts', component: () => import('./pages/ContactsPage.vue'), meta: { title: 'Контакты' } },
-    { path: '/agreement', name: 'agreement', component: () => import('./pages/AgreementPage.vue'), meta: { title: 'Пользовательское соглашение' } },
+    { path: '/agreement', name: 'agreement', component: () => import('./pages/TextPage.vue'), props: { slug: 'agreement' }, meta: { title: 'Пользовательское соглашение' } },
+    { path: '/privacy', name: 'privacy', component: () => import('./pages/TextPage.vue'), props: { slug: 'privacy' }, meta: { title: 'Политика конфиденциальности' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue') },
   ],
   scrollBehavior(to, from, saved) {
