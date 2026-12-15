@@ -12,6 +12,24 @@ class EditCategory extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [DeleteAction::make()];
+        return [DeleteAction::make()
+            ->modalDescription('Подкатегории переместятся на уровень выше, товары останутся без категории.')
+            ->successRedirectUrl(fn () => static::getResource()::getUrl('index', array_filter(['parent' => $this->record->parent_id])))];
+    }
+
+    protected function getRedirectUrl(): ?string
+    {
+        return static::getResource()::getUrl('index', array_filter(['parent' => $this->record->parent_id]));
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        $crumbs = [static::getResource()::getUrl('index') => 'Категории'];
+        foreach ($this->record->ancestors() as $a) {
+            $crumbs[static::getResource()::getUrl('index', ['parent' => $a->id])] = $a->name;
+        }
+        $crumbs[] = $this->record->name;
+
+        return $crumbs;
     }
 }

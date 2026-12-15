@@ -27,8 +27,11 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName(config('shop.name').' · Админка')
+            ->brandLogo(fn () => view('filament.brand'))
+            ->brandLogoHeight('2.25rem')
+            ->favicon('/images/favicon.png')
             ->colors([
-                'primary' => Color::hex('#a07c45'),
+                'primary' => Color::hex('#c4508a'),
                 'gray' => Color::Stone,
             ])
             ->font('Inter')

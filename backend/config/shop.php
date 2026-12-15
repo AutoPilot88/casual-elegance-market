@@ -5,9 +5,8 @@ return [
     'currency' => env('SHOP_CURRENCY', 'TMT'),
 
     'telegram' => [
+        // recipients (chat ids) are managed in the admin: Настройки → Telegram
         'token' => env('TELEGRAM_BOT_TOKEN'),
-        // comma-separated list of chat ids
-        'chat_ids' => array_filter(array_map('trim', explode(',', (string) env('TELEGRAM_CHAT_ID', '')))),
     ],
 
     'admin' => [

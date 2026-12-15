@@ -39,6 +39,5 @@
         <server name="CACHE_STORE" value="array" force="true"/>
         <server name="SESSION_DRIVER" value="array" force="true"/>
         <server name="TELEGRAM_BOT_TOKEN" value="" force="true"/>
-        <server name="TELEGRAM_CHAT_ID" value="" force="true"/>
     </php>
 </phpunit>

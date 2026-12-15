@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Base data: admin user + the two sections. Safe to run repeatedly.
+     * Base data: admin user, the two sections, default page texts. Safe to run repeatedly.
      * Demo catalog: php artisan db:seed --class=DemoSeeder
      */
     public function run(): void
@@ -18,6 +18,6 @@ class DatabaseSeeder extends Seeder
             User::create($admin);
         }
 
-        $this->call(SectionSeeder::class);
+        $this->call([SectionSeeder::class, PageSeeder::class]);
     }
 }

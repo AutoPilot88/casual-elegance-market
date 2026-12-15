@@ -39,7 +39,7 @@ onMounted(fetchData)
       <section v-for="g in groups" :key="g.id" :id="`cat-${g.slug}`" class="px-4 pt-4 pb-4 scroll-mt-28">
         <RouterLink :to="`/category/${g.slug}`" class="flex items-center justify-between mb-3">
           <h2 class="h-title">{{ g.name }}</h2>
-          <span class="text-sm text-gold-dark flex items-center">Все <AppIcon name="chevron" :size="16" /></span>
+          <span class="text-sm text-brand-dark flex items-center">Все <AppIcon name="chevron" :size="16" /></span>
         </RouterLink>
         <ProductRail :products="g.products" />
       </section>

@@ -38,6 +38,8 @@ nginx: `/` → собранный SPA магазина, `/api`, `/admin`, `/live
 - `orders`: number, customer_name, customer_phone, total, status (new/processing/completed/cancelled), comment, visitor_id, telegram_sent_at
 - `order_items`: order_id, product_id (nullable), product_name, price, quantity, subtotal — снимок цены на момент заказа
 - `analytics_events`: visitor_id, session_id, type, path, product_id, referrer, utm_*, device, created_at
+- `telegram_recipients`: name, chat_id (unique), username, is_active, last_sent_at, last_error — кому слать уведомления о заказах (CRUD в админке)
+- `pages`: slug (`agreement`), title, body (HTML из редактора админки) — тексты страниц магазина; по умолчанию заполняются `PageSeeder` (не перезаписывает правки)
 - `users`: администраторы
 
 ## API магазина (`/api/shop`)
@@ -52,6 +54,7 @@ nginx: `/` → собранный SPA магазина, `/api`, `/admin`, `/live
 | GET | `/products?ids=1,2` | товары по id (актуализация корзины) |
 | GET | `/products/{slug}` | карточка товара |
 | GET | `/contacts` | контакты |
+| GET | `/pages/{slug}` | текстовая страница (`agreement`) |
 | POST | `/orders` | оформление заказа `{name, phone, items:[{product_id, quantity}], visitor_id}` — цены считает сервер |
 | POST | `/events` | пачка событий аналитики |
 
@@ -64,21 +67,23 @@ nginx: `/` → собранный SPA магазина, `/api`, `/admin`, `/live
 ## Команды
 
 ```bash
-cp .env.example .env            # заполнить APP_KEY, пароли БД, ADMIN_*, TELEGRAM_*
+cp .env.example .env            # заполнить APP_KEY, пароли БД, ADMIN_*, TELEGRAM_BOT_TOKEN
 docker compose run --rm app php artisan key:generate --show   # → вставить в APP_KEY
 docker compose up -d --build
-docker compose exec app php artisan migrate --seed            # админ из ADMIN_* + разделы
+docker compose exec app php artisan migrate --seed            # админ из ADMIN_* + разделы + текст соглашения
 docker compose exec app php artisan db:seed --class=DemoSeeder  # (опц.) демо-каталог, заказы, визиты
 
 docker compose exec app php artisan test        # тесты (SQLite in-memory, dev-БД не трогают)
 docker compose up -d --build nginx              # пересобрать магазин после правок в shop/
 docker compose --profile dev up shop-dev        # магазин с hot-reload на :5173
 docker compose restart queue                    # после правок в Job-классах
+docker compose exec app php artisan shop:reset  # ПЕРЕД ПРОДОМ: удалить демо-каталог, заказы, статистику, контакты, фото
+                                                # (остаются админы, Telegram-получатели, разделы, тексты страниц; --keep-catalog — только заказы/статистика; --force — без вопроса)
 ```
 
 - Локально PHP/Node не установлены — всё через контейнеры. npm-команды: `docker run --rm -v "$PWD/shop":/app -w /app node:22-alpine npm …`
 - Локальный порт `HTTP_PORT=8088` (8080 занят другим проектом на этой машине).
-- Telegram: создать бота у @BotFather → `TELEGRAM_BOT_TOKEN`; написать боту/добавить в группу → chat id из `https://api.telegram.org/bot<TOKEN>/getUpdates` → `TELEGRAM_CHAT_ID` (можно несколько через запятую). Кнопка «Открыть в админке» появляется только при `APP_URL` на https.
+- Telegram: создать бота у @BotFather → `TELEGRAM_BOT_TOKEN` в `.env` (затем `docker compose up -d app queue`). Получатели — в админке «Настройки → Telegram-уведомления»: сотрудник пишет боту /start → «Найти в боте» (getUpdates, Telegram хранит ~24 ч) → отметить; либо вручную по chat id. Кнопка «Тест» шлёт проверочное сообщение. Если один получатель заблокировал бота — остальные получают, ошибка видна в списке; job повторяется, только если не доставлено никому. В уведомлении ссылка «Перейти к заказу» строится из `APP_URL`: Telegram делает её кликабельной только для адреса, доступного извне — с `localhost` приходит простым текстом. Локально `APP_URL=http://<IP компьютера в Wi-Fi>:8088` (сейчас 192.168.1.10; меняется вместе с IP), на проде — домен.
 
 ## Структура
 
@@ -107,9 +112,11 @@ shop/src/
 - [x] Backend: API магазина, заказы (цены считает сервер), Telegram через очередь, аналитика, rate-limit
 - [x] Админка: CRUD всех сущностей, таблицы-карточки на мобильном, мульти-загрузка фото с ресайзом, статистика заказов/посещений
 - [x] Магазин: все страницы, корзина/«Оформить сразу», IndexedDB, лайтбокс с pinch-zoom, consent-баннер, своя аналитика
-- [ ] Тексты пользовательского соглашения (сейчас шаблон в `shop/src/pages/AgreementPage.vue`)
-- [ ] Прод: домен + HTTPS, бэкапы БД, `APP_ENV=production`, `APP_DEBUG=false`
-- [ ] Реальные логотип/цвета (сейчас нейтральный стиль: крем/чёрный/золото)
+- [x] Пользовательское соглашение: текст в БД, правится в админке «Настройки → Тексты страниц» (исходник по умолчанию — `backend/database/seeders/pages/agreement.html`)
+- [ ] В соглашении заполнить реквизиты продавца (плейсхолдер `[укажите ИП…]`), согласовать текст с юристом
+- [ ] Прод: домен + HTTPS (и `APP_URL` = домен — от него зависит ссылка в Telegram), бэкапы БД, `APP_ENV=production`, `APP_DEBUG=false`
+- [x] Логотип (вешалка на розовом круге) и фирменные цвета: розовый `#f4b5d0` / акцент `#c4508a` / чёрный
+- [x] Telegram-получатели в БД + CRUD, команда `shop:reset`, телефон с +993, иерархия категорий в админке
 
 ## Решения и заметки
 
@@ -118,6 +125,9 @@ shop/src/
 - Цены в заказе всегда берутся из БД (клиентские цены игнорируются); позиции хранят снимок названия и цены.
 - «Оформить сразу» не трогает корзину: товар кладётся в `cart.buyNow`, `/checkout?mode=now`.
 - Ссылки на файлы относительные (`/storage/...`), чтобы картинки работали с любого хоста/IP.
+- Логотип: исходник обрезан в круг с прозрачным фоном → `shop/public/{logo.png,logo-128.png,favicon.png,apple-touch-icon.png,icon-192/512.png}`, для админки `backend/public/images/{logo-128,favicon}.png` (nginx `/images/` → Laravel public), бренд админки — `resources/views/filament/brand.blade.php`.
+- Телефон в оформлении: предзаполнен `+993 `, формат `+993 65 123456`, для +993 требуется ровно 8 цифр, введённая после кода «8» отбрасывается; поле редактируемо (иностранные номера 6–15 цифр).
+- Категории в админке — «папки»: список показывает один уровень (`?parent=ID`), тап по категории с детьми открывает их, хлебные крошки, «Подкатегория» создаёт с предзаполненным родителем, массовое «Переместить в…» (защита от циклов), поиск — по всем уровням. Счётчик товаров включает подкатегории. При удалении категории её дети поднимаются на уровень выше.
 - Валюта `SHOP_CURRENCY` (по умолчанию TMT), часовой пояс `APP_TIMEZONE` (Asia/Ashgabat) — поменять в `.env`.
 
 ## Подводные камни (Filament 5 / окружение)
@@ -128,4 +138,7 @@ shop/src/
 - Tailwind 4: свои составные классы (`btn`, `input`…) объявляются через `@utility`, а не `.class {}`.
 - Laravel-скелет приносит свои `AGENTS.md/CLAUDE.md` в `backend/` — удалены, справочник один (этот файл).
 - Livewire 4 отдаёт скрипт по пути `/livewire-<hash>/livewire.js` → в nginx правило `^/livewire` без слэша, иначе вернётся index.html магазина и админка не работает.
+- `ListRecords` уже имеет `$parentRecord`/`getParentRecord()` (nested resources) — свои свойства так не называть.
+- Модалки действий Filament не рендерятся в HTML Livewire-тестов — проверять результат через БД/`assertSet`, а не `assertSee`.
+- В своих Blade-вставках для Filament (бренд и т.п.) Tailwind-классы вроде `h-9`/`flex` не работают: в Filament только его собственный CSS → inline-стили.
 - Виджеты-графики помечены `$isLazy = false` (у ленивых виджетов в ru нет перевода `filament::loading.label`).

@@ -22,7 +22,13 @@ const total = computed(() => items.value.reduce((n, i) => n + i.qty * i.price, 0
 const errors = reactive({ name: '', phone: '' })
 const sending = ref(false)
 
+// Turkmenistan code is prefilled; the field stays editable for foreign numbers
+const PHONE_CODE = '993'
+const PHONE_PREFIX = `+${PHONE_CODE} `
+const TM_LOCAL_DIGITS = 8
+
 onMounted(async () => {
+  if (!customer.phone.replace(/\D/g, '')) customer.phone = PHONE_PREFIX
   if (!items.value.length) return router.replace('/cart')
   track('checkout_start')
   try {
@@ -33,15 +39,42 @@ onMounted(async () => {
 
 const phoneDigits = computed(() => customer.phone.replace(/\D/g, ''))
 
+const isTm = computed(() => phoneDigits.value.startsWith(PHONE_CODE))
+
 function validate() {
   errors.name = customer.name.trim().length < 2 ? 'Укажите имя' : ''
-  errors.phone = phoneDigits.value.length < 6 || phoneDigits.value.length > 15 ? 'Укажите номер телефона' : ''
+  const d = phoneDigits.value
+  if (isTm.value && d.length === PHONE_CODE.length) errors.phone = 'Укажите номер телефона'
+  else if (isTm.value && d.length !== PHONE_CODE.length + TM_LOCAL_DIGITS) errors.phone = `После +${PHONE_CODE} должно быть ${TM_LOCAL_DIGITS} цифр`
+  else errors.phone = d.length < 6 || d.length > 15 ? 'Укажите номер телефона' : ''
   return !errors.name && !errors.phone
 }
 
+// "+99365123456" → "+993 65 123456"
+function formatPhone(raw) {
+  const clean = raw.replace(/[^\d+\s\-()]/g, '')
+  const digits = clean.replace(/\D/g, '')
+  if (!digits.startsWith(PHONE_CODE)) return clean.slice(0, 20)
+  // drop the domestic trunk "8" if typed after the code: +993 8 65… → +993 65…
+  const local = digits.slice(PHONE_CODE.length).replace(/^8/, '').slice(0, TM_LOCAL_DIGITS)
+  return PHONE_PREFIX + (local.length > 2 ? `${local.slice(0, 2)} ${local.slice(2)}` : local)
+}
+
 function onPhoneInput(e) {
-  // allow only + digits spaces dashes brackets
-  customer.phone = e.target.value.replace(/[^\d+\s\-()]/g, '').slice(0, 20)
+  const formatted = formatPhone(e.target.value)
+  customer.phone = formatted
+  e.target.value = formatted // keep the field in sync even when the model value didn't change
+  if (errors.phone) validate()
+}
+
+function onPhoneFocus(e) {
+  if (!phoneDigits.value) customer.phone = PHONE_PREFIX
+  const el = e.target
+  requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length)) // caret after the code
+}
+
+function onPhoneBlur() {
+  if (!phoneDigits.value) customer.phone = PHONE_PREFIX
   if (errors.phone) validate()
 }
 
@@ -103,7 +136,8 @@ async function submit() {
       <label class="block">
         <span class="text-sm text-muted">Номер телефона *</span>
         <input :value="customer.phone" class="input mt-1" :class="errors.phone && 'border-red-500'" type="tel"
-               inputmode="tel" autocomplete="tel" enterkeyhint="done" placeholder="+993 __ ______" @input="onPhoneInput" />
+               inputmode="tel" autocomplete="tel" enterkeyhint="done" placeholder="+993 65 123456"
+               @input="onPhoneInput" @focus="onPhoneFocus" @blur="onPhoneBlur" />
         <span v-if="errors.phone" class="text-xs text-red-600 mt-1 block">{{ errors.phone }}</span>
       </label>
       <p class="text-xs text-muted leading-relaxed">

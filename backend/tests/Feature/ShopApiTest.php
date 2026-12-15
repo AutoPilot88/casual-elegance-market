@@ -83,16 +83,46 @@ class ShopApiTest extends TestCase
 
     public function test_telegram_job_sends_message(): void
     {
-        config(['shop.telegram.token' => 'T', 'shop.telegram.chat_ids' => ['1']]);
-        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
-        $order = Order::create(['customer_name' => 'Иван <b>', 'customer_phone' => '+99361000000']);
+        config(['shop.telegram.token' => 'T']);
+        \App\Models\TelegramRecipient::create(['name' => 'A', 'chat_id' => '1']);
+        \App\Models\TelegramRecipient::create(['name' => 'B', 'chat_id' => '2']);
+        \App\Models\TelegramRecipient::create(['name' => 'Off', 'chat_id' => '3', 'is_active' => false]);
+        Http::fake(['api.telegram.org/*' => fn ($r) => $r['chat_id'] === '2'
+            ? Http::response(['ok' => false, 'description' => 'Forbidden: bot was blocked by the user'], 403)
+            : Http::response(['ok' => true])]);
+        $order = Order::create(['customer_name' => 'Иван <b>', 'customer_phone' => '+993 61 00-00-00']);
         $order->items()->create(['product_name' => 'Тест', 'price' => 10, 'quantity' => 2]);
         $order->recalculateTotal();
 
         (new SendOrderToTelegram($order->id))->handle(app(\App\Services\Telegram::class));
 
-        Http::assertSent(fn ($r) => str_contains($r['text'], 'Иван &lt;b&gt;') && str_contains($r['text'], '20.00'));
+        Http::assertSent(fn ($r) => $r['chat_id'] === '1'
+            && str_contains($r['text'], 'Иван &lt;b&gt;')
+            && str_contains($r['text'], '20.00')
+            && str_contains($r['text'], '📞 +99361000000')
+            && str_contains($r['text'], '<a href="'.rtrim(config('app.url'), '/').'/admin/orders/'.$order->id.'/edit">Перейти к заказу</a>')
+            && str_ends_with($r['text'], SendOrderToTelegram::DIVIDER)
+            && ! isset($r['reply_markup']));
+        Http::assertNotSent(fn ($r) => $r['chat_id'] === '3');
+        // one recipient blocked the bot: others still get it, the error is shown in admin, no retry
         $this->assertNotNull($order->fresh()->telegram_sent_at);
+        $this->assertStringContainsString('blocked', \App\Models\TelegramRecipient::where('chat_id', '2')->value('last_error'));
+        $this->assertNotNull(\App\Models\TelegramRecipient::where('chat_id', '1')->value('last_sent_at'));
+    }
+
+    public function test_telegram_job_fails_for_retry_when_nobody_received(): void
+    {
+        config(['shop.telegram.token' => 'T']);
+        \App\Models\TelegramRecipient::create(['name' => 'A', 'chat_id' => '1']);
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => false, 'description' => 'Bad Gateway'], 502)]);
+        $order = Order::create(['customer_name' => 'Иван', 'customer_phone' => '+99361000000']);
+
+        $this->expectException(\RuntimeException::class);
+        try {
+            (new SendOrderToTelegram($order->id))->handle(app(\App\Services\Telegram::class));
+        } finally {
+            $this->assertNull($order->fresh()->telegram_sent_at);
+        }
     }
 
     public function test_events_are_stored(): void

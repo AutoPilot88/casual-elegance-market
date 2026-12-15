@@ -7,6 +7,7 @@ use App\Http\Resources\ProductCardResource;
 use App\Http\Resources\ProductResource;
 use App\Models\Category;
 use App\Models\Contact;
+use App\Models\Page;
 use App\Models\Product;
 use App\Models\Section;
 use Illuminate\Http\Request;
@@ -119,5 +120,17 @@ class CatalogController extends Controller
             'value' => $c->value,
             'url' => $c->link,
         ])];
+    }
+
+    public function page(string $slug)
+    {
+        $page = Page::where('slug', $slug)->firstOrFail();
+
+        return ['data' => [
+            'slug' => $page->slug,
+            'title' => $page->title,
+            'body' => $page->body,
+            'updated_at' => $page->updated_at?->toDateString(),
+        ]];
     }
 }

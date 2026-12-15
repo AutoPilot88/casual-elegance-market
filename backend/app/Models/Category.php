@@ -21,6 +21,10 @@ class Category extends Model
         static::saving(function (Category $c) {
             $c->slug = $c->slug ?: Str::slug($c->name).'-'.Str::lower(Str::random(4));
         });
+        // subcategories of a deleted category move one level up
+        static::deleting(function (Category $c) {
+            static::where('parent_id', $c->id)->update(['parent_id' => $c->parent_id]);
+        });
     }
 
     public function parent(): BelongsTo
@@ -51,9 +55,15 @@ class Category extends Model
     /** IDs of this category and all of its active descendants. */
     public function descendantIds(): array
     {
-        $all = static::active()->get(['id', 'parent_id'])->groupBy('parent_id');
-        $ids = [$this->id];
-        $stack = [$this->id];
+        return static::subtreeIds($this->id, activeOnly: true);
+    }
+
+    /** IDs of a category and all of its descendants. */
+    public static function subtreeIds(int $id, bool $activeOnly = false): array
+    {
+        $all = ($activeOnly ? static::active() : static::query())->get(['id', 'parent_id'])->groupBy('parent_id');
+        $ids = [$id];
+        $stack = [$id];
         while ($stack) {
             $id = array_pop($stack);
             foreach ($all->get($id, collect()) as $child) {
@@ -79,10 +89,45 @@ class Category extends Model
         return implode(' / ', $names);
     }
 
+    /** Product counts per category including all subcategories: [category_id => count]. */
+    public static function subtreeProductCounts(): array
+    {
+        $direct = Product::query()->whereNotNull('category_id')
+            ->selectRaw('category_id, count(*) as c')->groupBy('category_id')->pluck('c', 'category_id');
+        $parents = static::query()->pluck('parent_id', 'id');
+        $totals = [];
+        foreach ($direct as $categoryId => $count) {
+            $id = $categoryId;
+            $guard = 0;
+            while ($id && $guard++ < 20) {          // add to the category and each ancestor
+                $totals[$id] = ($totals[$id] ?? 0) + $count;
+                $id = $parents[$id] ?? null;
+            }
+        }
+
+        return $totals;
+    }
+
+    /** Ancestors from the root down to the direct parent. */
+    public function ancestors(): Collection
+    {
+        $list = collect();
+        $p = $this->parent;
+        while ($p && $list->count() < 10) {
+            $list->prepend($p);
+            $p = $p->parent;
+        }
+
+        return $list;
+    }
+
+    /** Options for "parent" selects; excludes the category itself and its subtree (no cycles). */
     public static function selectOptions(?int $exceptId = null): array
     {
+        $except = $exceptId ? static::subtreeIds($exceptId) : [];
+
         return static::with('parent.parent')->orderBy('name')->get()
-            ->reject(fn ($c) => $c->id === $exceptId)
+            ->reject(fn ($c) => in_array($c->id, $except, true))
             ->mapWithKeys(fn ($c) => [$c->id => $c->path_name])
             ->sort()->all();
     }

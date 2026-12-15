@@ -21,7 +21,7 @@ const items = [
           <span class="relative">
             <AppIcon :name="i.icon" :size="24" />
             <span v-if="i.badge && cart.count"
-                  class="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-gold text-white text-[10px] font-semibold grid place-items-center">
+                  class="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-white text-[10px] font-semibold grid place-items-center">
               {{ cart.count > 99 ? '99+' : cart.count }}
             </span>
           </span>

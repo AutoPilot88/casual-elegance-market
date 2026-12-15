@@ -20,7 +20,7 @@ onMounted(fetchData)
 <template>
   <div class="px-4 pt-5 space-y-8">
     <section class="rounded-3xl bg-ink text-white px-6 py-8 relative overflow-hidden">
-      <div class="absolute -right-10 -top-10 w-48 h-48 rounded-full bg-gold/30 blur-2xl" />
+      <div class="absolute -right-10 -top-10 w-48 h-48 rounded-full bg-blush/70 blur-2xl" />
       <p class="text-xs uppercase tracking-[.25em] text-white/60">Новая коллекция</p>
       <h1 class="font-serif text-3xl leading-tight mt-2">Элегантность<br />на каждый день</h1>
       <RouterLink to="/catalog" class="btn h-11 bg-white text-ink mt-5 text-sm">Смотреть каталог <AppIcon name="chevron" :size="18" /></RouterLink>
@@ -37,7 +37,7 @@ onMounted(fetchData)
       <section v-for="s in data.sections" :key="s.id">
         <div class="flex items-end justify-between mb-3">
           <h2 class="h-title">{{ s.name }}</h2>
-          <RouterLink :to="{ name: 'catalog' }" class="text-sm text-gold-dark py-1">Все</RouterLink>
+          <RouterLink :to="{ name: 'catalog' }" class="text-sm text-brand-dark py-1">Все</RouterLink>
         </div>
         <ProductRail :products="s.products" />
       </section>

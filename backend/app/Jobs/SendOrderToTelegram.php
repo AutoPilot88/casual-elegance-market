@@ -15,7 +15,17 @@ class SendOrderToTelegram implements ShouldQueue
 
     public array $backoff = [10, 60, 300, 900];
 
+    public const DIVIDER = '━━━━━━━━━━━━━━━━━━';
+
     public function __construct(public int $orderId) {}
+
+    /** "+993 65 12-34-56" → "+99365123456" */
+    public static function plainPhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone);
+
+        return (str_starts_with(trim($phone), '+') ? '+' : '').$digits;
+    }
 
     public function handle(Telegram $telegram): void
     {
@@ -32,7 +42,8 @@ class SendOrderToTelegram implements ShouldQueue
             "🛍 <b>Новый заказ №{$e($order->number)}</b>",
             '',
             "👤 {$e($order->customer_name)}",
-            "📞 <a href=\"tel:{$e($order->customer_phone)}\">{$e($order->customer_phone)}</a>",
+            // digits only, no spaces/tags: Telegram then recognises it as a tappable phone number
+            '📞 '.self::plainPhone($order->customer_phone),
             '',
         ];
         foreach ($order->items as $i => $item) {
@@ -40,15 +51,13 @@ class SendOrderToTelegram implements ShouldQueue
         }
         $lines[] = '';
         $lines[] = "💰 <b>Итого: {$money($order->total)}</b>";
-
+        $lines[] = '';
         $url = rtrim(config('app.url'), '/')."/admin/orders/{$order->id}/edit";
-        $buttons = str_starts_with($url, 'https://') ? [['text' => 'Открыть в админке', 'url' => $url]] : [];
-        if (! $buttons) {
-            $lines[] = '';
-            $lines[] = $e($url);
-        }
+        $lines[] = "🔗 <a href=\"{$e($url)}\">Перейти к заказу</a>";
+        // visual divider so consecutive notifications are easy to tell apart
+        $lines[] = self::DIVIDER;
 
-        $telegram->send(implode("\n", $lines), $buttons);
+        $telegram->broadcast(implode("\n", $lines));
         $order->forceFill(['telegram_sent_at' => now()])->saveQuietly();
     }
 }

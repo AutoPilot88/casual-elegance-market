@@ -14,6 +14,7 @@ Route::prefix('shop')->group(function () {
     Route::get('products', [CatalogController::class, 'products']);
     Route::get('products/{slug}', [CatalogController::class, 'product']);
     Route::get('contacts', [CatalogController::class, 'contacts']);
+    Route::get('pages/{slug}', [CatalogController::class, 'page']);
 
     Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:orders');
     Route::post('events', [EventController::class, 'store'])->middleware('throttle:events');

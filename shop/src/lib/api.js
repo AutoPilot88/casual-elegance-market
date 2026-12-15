@@ -47,5 +47,6 @@ export const api = {
   product: (slug) => cached(`/products/${encodeURIComponent(slug)}`),
   productsByIds: (ids) => request(`/products?ids=${ids.join(',')}`),
   contacts: () => cached('/contacts', 600_000),
+  page: (slug) => cached(`/pages/${encodeURIComponent(slug)}`, 600_000),
   createOrder: (payload) => request('/orders', { method: 'POST', body: JSON.stringify(payload) }),
 }
